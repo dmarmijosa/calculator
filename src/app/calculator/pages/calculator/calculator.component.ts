@@ -1,145 +1,119 @@
-import { Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
 import { CalculatorService } from '../../services/calculator.service';
+
+type BinaryOperator = '+' | '-' | 'x' | '/';
+type UnaryOperator = 'inv' | 'pot' | 'sqrt';
 
 @Component({
   selector: 'app-calculator',
   templateUrl: './calculator.component.html',
-  styleUrls:['./calculator.component.css']
+  styleUrls: ['./calculator.component.css']
 })
-export class CalculatorComponent implements OnInit {
-  numberOperation1:string='';
-  numberOperation2:string='';
-  sum:boolean=false;
-  mul:boolean=false;
-  res:boolean=false;
-  div:boolean=false;
-  igu:boolean=false;
-  error:boolean=false;
+export class CalculatorComponent {
+  displayValue = '';
+  hasError = false;
 
-  constructor(private cs:CalculatorService) { }
+  private pendingOperation: { operator: BinaryOperator; leftOperand: number } | null = null;
+  private replaceOnNextDigit = false;
 
-  ngOnInit(): void {
+  constructor(private readonly calculatorService: CalculatorService) {}
+
+  appendDigit(digit: string): void {
+    const currentEntry = this.replaceOnNextDigit ? '' : this.displayValue;
+    if (digit === '.' && currentEntry.includes('.')) return;
+    const nextEntry = digit === '.' && !currentEntry ? '0.' : currentEntry + digit;
+    if (!Number.isFinite(Number(nextEntry))) return;
+    this.hasError = false;
+    this.replaceOnNextDigit = false;
+    this.displayValue = nextEntry;
   }
-  numberAddString(number:string){
 
-    this.error=false;
-    if(this.igu){
-      this.numberOperation1='';
-      this.igu=false;
+  deleteLastDigit(): void {
+    this.hasError = false;
+    this.replaceOnNextDigit = false;
+    this.displayValue = this.displayValue.slice(0, -1);
+    if (this.displayValue === '-' || !Number.isFinite(Number(this.displayValue))) {
+      this.displayValue = '';
     }
-    this.numberOperation1=this.numberOperation1+number;
   }
-  deleteLastNumber(){
-    this.error=false;
-    this.numberOperation1 = this.numberOperation1.slice(0,-1);
+
+  clearCalculator(): void {
+    this.displayValue = '';
+    this.pendingOperation = null;
+    this.replaceOnNextDigit = false;
+    this.hasError = false;
+    this.calculatorService.clearMemory();
   }
-  deletAll(){
-    this.error=false;
-    this.numberOperation1='';
-    this.cs.deleteValueNumber();
+
+  saveValue(): void {
+    if (!this.displayValue || this.hasError) return;
+    this.calculatorService.saveMemory(this.displayValue);
+    this.displayValue = '';
+    this.replaceOnNextDigit = false;
   }
-  saveValue(){
-    if(!this.numberOperation1){
+
+  recallValue(): void {
+    const savedValue = this.calculatorService.readMemory();
+    if (savedValue === null) return;
+    this.displayValue = savedValue;
+    this.replaceOnNextDigit = false;
+    this.hasError = false;
+  }
+
+  hasMemory(): boolean {
+    return this.calculatorService.readMemory() !== null;
+  }
+
+  toggleSign(): void {
+    if (!this.displayValue || this.hasError) return;
+    this.displayValue = this.displayValue.startsWith('-')
+      ? this.displayValue.slice(1)
+      : '-' + this.displayValue;
+  }
+
+  selectOperator(operator: BinaryOperator): void {
+    if (this.hasError) return;
+    if (!this.displayValue) {
+      if (this.pendingOperation) this.pendingOperation.operator = operator;
       return;
     }
-    this.cs.saveValueNumber(this.numberOperation1);
-    this.numberOperation1='';
+
+    if (this.pendingOperation) this.calculate();
+    if (this.hasError) return;
+
+    this.pendingOperation = { operator, leftOperand: Number(this.displayValue) };
+    this.displayValue = '';
+    this.replaceOnNextDigit = false;
   }
-  getValue(){
-    if(!this.cs.getValueNumber()){
-      return;
-    }
-    this.numberOperation1=this.cs.getValueNumber()||'';
-  }
-  inMemory():boolean{
-    return this.cs.getValueNumber()?true:false;
-  }
-  negative(){
-    if(!this.numberOperation1){
-      return;
-    }
-    this.numberOperation1= ((parseFloat(this.numberOperation1))*-1).toString();
-  }
-  operator(operator:string){
 
-    switch(operator){
+  calculate(): void {
+    if (!this.pendingOperation || !this.displayValue || this.hasError) return;
+    const { operator, leftOperand } = this.pendingOperation;
+    const rightOperand = Number(this.displayValue);
+    this.pendingOperation = null;
 
-      case 'x':
-        this.numberOperation2= this.numberOperation1;
-        this.numberOperation1='';
-        this.mul=true;
-      break;
-      case '/':
-        this.numberOperation2= this.numberOperation1;
-        this.numberOperation1='';
-        this.div=true;
-      break;
-      case '+':
-        this.numberOperation2= this.numberOperation1;
-        this.numberOperation1='';
-        this.sum=true;
-      break;
-      case '-':
-        this.numberOperation2= this.numberOperation1;
-        this.numberOperation1='';
-        this.res=true;
-      break;
-      case 'inv':
-        if(parseFloat(this.numberOperation1)===0){
-          this.numberOperation1=`0`;
-          this.error=true;
-          this.div=false;
-        }else{
-          this.numberOperation1=`${1/parseFloat(this.numberOperation1)}`;
-        }
-      break;
-      case 'pot':
-        this.numberOperation1=`${Math.pow(parseFloat(this.numberOperation1),2)}`
-        break;
-      case 'sqrt':
-        if(parseFloat(this.numberOperation1)<0){
-          this.numberOperation1=`0`;
-          this.error=true;
-          this.div=false;
-        }else{
-          this.numberOperation1=`${Math.sqrt(parseFloat(this.numberOperation1))}`;
-        }
-      break;
-      case '=':
-        this.igu=true;
-
-        if(this.mul && this.numberOperation1){
-          this.numberOperation1=`${parseFloat(this.numberOperation2) * parseFloat(this.numberOperation1)}`;
-          this.mul=false
-        }
-        if(this.div && this.numberOperation1){
-          if(parseFloat(this.numberOperation1)===0){
-            this.numberOperation1=`0`;
-            this.error=true;
-            this.div=false;
-          }else{
-            this.numberOperation1=`${parseFloat(this.numberOperation2) / parseFloat(this.numberOperation1)}`;
-            console.log(`${parseFloat(this.numberOperation2) / parseFloat(this.numberOperation1)}`);
-            this.div=false;
-          }
-
-        }
-        if(this.res && this.numberOperation1){
-          this.numberOperation1=`${parseFloat(this.numberOperation2) - parseFloat(this.numberOperation1)}`;
-          this.res=false;
-        }
-        if(this.sum && this.numberOperation1){
-          this.numberOperation1=`${parseFloat(this.numberOperation2) + parseFloat(this.numberOperation1)}`;
-          this.sum=false;
-        }
-
-
-
-
-
+    switch (operator) {
+      case '+': this.showResult(leftOperand + rightOperand); break;
+      case '-': this.showResult(leftOperand - rightOperand); break;
+      case 'x': this.showResult(leftOperand * rightOperand); break;
+      case '/': this.showResult(leftOperand / rightOperand); break;
     }
   }
 
+  applyUnaryOperator(operator: UnaryOperator): void {
+    if (!this.displayValue || this.hasError) return;
+    const operand = Number(this.displayValue);
+    switch (operator) {
+      case 'inv': this.showResult(1 / operand); break;
+      case 'pot': this.showResult(operand ** 2); break;
+      case 'sqrt': this.showResult(Math.sqrt(operand)); break;
+    }
+  }
 
-
+  private showResult(result: number): void {
+    this.hasError = !Number.isFinite(result);
+    this.displayValue = this.hasError ? '0' : String(result);
+    this.replaceOnNextDigit = true;
+    if (this.hasError) this.pendingOperation = null;
+  }
 }
