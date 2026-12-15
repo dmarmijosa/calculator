@@ -1,5 +1,9 @@
 # Calculator
 
+[![Angular 14](https://img.shields.io/badge/Angular-14-DD0031?logo=angular&logoColor=white)](https://angular.dev/)
+[![TypeScript 4.7](https://img.shields.io/badge/TypeScript-4.7-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Tests: Jasmine](https://img.shields.io/badge/tests-Jasmine-8A4182?logo=jasmine&logoColor=white)](https://jasmine.github.io/)
+
 This project was generated with [Angular CLI](https://github.com/angular/angular-cli) version 14.1.0.
 
 ## Development server
